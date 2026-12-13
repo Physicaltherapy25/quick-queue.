@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Quick Queue | نظام طلبات كافتيريا الجامعة</title>
+<meta name="claude:search" content="Quick Queue نموذج أولي لنظام طلبات كافتيريا جامعية بالعربية. يختار الطالب الفرع ويطلب من المنيو ويحصل على رقم طلب، وتستقبل الكافتيريا الطلبات في لوحة حية محمية بكلمة مرور. تصميم بطاقات تذاكر بألوان كحلية وعنبرية، يشبه تطبيقات طلب الطعام وأنظمة الدور.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EDF1F6;--surface:#fff;--ink:#14213D;--muted:#5B6578;--line:#D5DCE6;--accent:#F2A413;--accent-ink:#14213D;--ok:#177A54;--okbg:#DDF3E8;--err:#B3261E;--errbg:#FCE4E2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1626;--surface:#17233B;--ink:#EEF2F8;--muted:#9AA7BD;--line:#2B3A57;--accent:#F2A413;--accent-ink:#14213D;--ok:#5FD3A0;--okbg:#14382B;--err:#FF8A80;--errbg:#43211F}}
+:root[data-theme="dark"]{--bg:#0E1626;--surface:#17233B;--ink:#EEF2F8;--muted:#9AA7BD;--line:#2B3A57;--accent:#F2A413;--accent-ink:#14213D;--ok:#5FD3A0;--okbg:#14382B;--err:#FF8A80;--errbg:#43211F}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Tajawal",Tahoma,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.6;min-height:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:.2px;cursor:pointer;background:none;border:0;color:var(--ink);font-family:inherit;padding:0}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--ink);color:var(--accent);display:grid;place-items:center;font-size:18px;font-weight:800}
+.crumb{color:var(--muted);font-size:15px}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:34px;line-height:1.25;margin:0 0 8px;font-weight:800}
+h2{font-size:22px;margin:0 0 12px;font-weight:800}
+p.lead{color:var(--muted);margin:0 0 24px;max-width:60ch}
+button,input,textarea,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{border:0;border-radius:12px;padding:12px 20px;font-weight:700;cursor:pointer;background:var(--ink);color:var(--surface);min-height:48px}
+.btn.acc{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.danger{background:transparent;color:var(--err);border:1.5px solid var(--err)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.role{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:28px 22px;text-align:right;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-height:190px}
+.role:hover{border-color:var(--accent)}
+.role .ic{font-size:40px;line-height:1}
+.role b{font-size:26px}
+.role span{color:var(--muted)}
+.back{background:none;border:0;color:var(--muted);cursor:pointer;padding:6px 0;margin-bottom:12px;font-weight:700}
+.branches{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.branch{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:22px 14px;cursor:pointer;text-align:center;font-weight:800;font-size:20px}
+.branch small{display:block;color:var(--muted);font-weight:500;font-size:14px}
+.branch.sel{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-weight:700;font-size:15px}
+input,textarea,select{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+textarea{resize:vertical;min-height:70px}
+.err{background:var(--errbg);color:var(--err);padding:10px 14px;border-radius:10px;margin-bottom:14px;font-weight:700}
+.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start}
+.cat{font-weight:800;margin:18px 0 8px;color:var(--muted);font-size:16px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.item .nm{font-weight:700}
+.item .pr{color:var(--muted);font-size:15px}
+.add{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer;min-height:44px}
+.cartline{border-bottom:1px dashed var(--line);padding:12px 0}
+.cartline:last-of-type{border-bottom:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:36px;height:36px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:800;font-size:18px}
+.qty b{min-width:24px;text-align:center}
+.del{background:none;border:0;color:var(--err);cursor:pointer;font-weight:700}
+.cartline input{margin-top:8px;padding:8px 10px;font-size:15px}
+.total{font-size:20px;font-weight:800;padding:12px 0}
+.pays{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pay{border:1.5px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;background:var(--bg);font-weight:700;font-size:15px}
+.pay.sel{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.empty{color:var(--muted);text-align:center;padding:22px 0}
+.ticket{background:var(--surface);border-radius:20px;max-width:460px;margin:10px auto;border:1px solid var(--line);overflow:hidden}
+.ticket .top{background:var(--ink);color:#fff;text-align:center;padding:26px 18px}
+.ticket .top small{display:block;color:#C5CEDD}
+.ticket .num{font-size:64px;font-weight:800;color:var(--accent);line-height:1.1;direction:ltr}
+.ticket .perf{border-top:2px dashed var(--line);position:relative;margin:0}
+.ticket .perf::before,.ticket .perf::after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg)}
+.ticket .perf::before{right:-11px}.ticket .perf::after{left:-11px}
+.ticket .body{padding:20px}
+.sum{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.sum i{font-style:normal;color:var(--muted);font-size:14px;display:block}
+.stats{display:flex;gap:14px;flex-wrap:wrap;align-items:stretch;margin-bottom:18px}
+.stat{background:var(--ink);color:#fff;border-radius:16px;padding:14px 22px;min-width:170px}
+.stat .n{font-size:44px;font-weight:800;color:var(--accent);line-height:1.1}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 18px;cursor:pointer;font-weight:700}
+.tab.sel{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.orders{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.order{background:var(--surface);border:1px solid var(--line);border-right:6px solid var(--accent);border-radius:14px;padding:14px}
+.order.done{border-right-color:var(--ok);opacity:.85}
+.order .id{font-size:26px;font-weight:800;direction:ltr;display:inline-block}
+.order ul{margin:8px 0;padding:0 18px}
+.meta{color:var(--muted);font-size:14px}
+.note{background:var(--bg);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px}
+.chk{width:52px;height:52px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:26px;font-weight:800;cursor:pointer;flex:none}
+.badge{background:var(--okbg);color:var(--ok);padding:3px 10px;border-radius:999px;font-size:14px;font-weight:700}
+@media (max-width:760px){.roles,.layout{grid-template-columns:1fr}.branches{grid-template-columns:1fr}h1{font-size:28px}.role{min-height:140px}.pays{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.ticket{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+  <button class="brand" id="brand" aria-label="العودة للشاشة الرئيسية"><span class="logo">Q</span><span>Quick Queue</span></button>
+  <span class="crumb" id="crumb"></span>
+</header>
+<main id="app"></main>
+<script>
+var BRANCHES=["أردنا 1","أردنا 2","أردنا 3"];
+var PASS="Hu123456";
+var MARKUP=1;
+var RAW=[
+ ["فطار — فينو",[["أومليت — فينو",45],["جبنة رومي — فينو",45],["جبنة بالطماطم — فينو",30],["بطاطس — فينو",40],["طعمية — فينو",35],["أومليت إسباني — فينو",40]]],
+ ["فطار — شامي",[["جبنة رومي — شامي",30],["طعمية — شامي",15],["طماطم وجبنة — شامي",15],["بطاطس — شامي",15],["أومليت — شامي",15],["فول — شامي",15],["ميكس فول وطعمية وبطاطس",15],["بيض مسلوق — شامي",15],["فول وبيض — شامي",25]]],
+ ["ساندوتشات",[["سجق — فينو",85],["طعمية — سوري",35],["كفتة — سوري",95],["شيش طاووق — سوري",95],["بطاطس — سوري",40],["ساندوتش فراخ مشوية",90],["فراخ كريسبي — فينو",95],["فراخ كريسبي — سوري",95],["رول هوت دوج شيدر وهالبينو",65],["شيش طاووق — فينو",95],["شاورما فراخ — سوري",95]]],
+ ["كريب",[["كريب هوت دوج",95],["كريب ميكس جبن",60],["كريب بطاطس",75],["كريب فراخ فاهيتا",95],["كريب فراخ كريسبي",95],["كريب شوكولاتة",50]]],
+ ["حلويات",[["وافل شوكولاتة / كراميل",60],["أم علي",60],["أرز باللبن",50],["مهلبية",45],["سلطة فواكه",50],["ميني بيتزا شوكولاتة وفراولة",90]]],
+ ["سناك بارز",[["بار جولدن بيري وكرانبيري وكاجو",50],["بار طحينة وقهوة وشوكولاتة",50],["بار بلوبيري وكاجو كريسبي",30],["بار شوكولاتة كريسبي",20],["معمول تمر وزبدة",10],["بار سمسم",10],["بار مانجو وفستق",50],["بار زبدة فول سوداني وسمسم",50],["بار شوكولاتة بروز",50],["بار فول سوداني ودارك شوكولاتة",50]]],
+ ["وجبات",[["وجبة اليوم",240]]],
+ ["برجر",[["فايري برجر",125],["كلاسيك برجر",110],["بطاطس",50],["برجر بصل مكرمل",130]]],
+ ["بيتزا من سلايز",[["قطعة مشروم وترافل",55],["قطعة فراخ سبايسي وعسل",60],["قطعة مارجريتا دي بوفالا",50],["قطعة بيتزا فراخ",60],["قطعة بيتزا مارجريتا",35],["قطعة بيتزا سجق إيطالي",45]]],
+ ["باستا",[["باستا فراخ ألفريدو",75],["باستا أرابياتا",60],["باستا مشروم",60],["باستا بولونيز",75]]],
+ ["سلطات",[["سلطة سيزر فراخ",95],["سلطة خضراء",40],["سلطة يوناني",70]]]
+];
+var MENU=RAW.map(function(g,gi){return{c:g[0],i:g[1].map(function(x,i){return{id:"m"+gi+"_"+i,n:x[0],p:x[1]+MARKUP}})}});
+var PAYS=["كاش عند الاستلام","محفظة إلكترونية","إنستاباي"];
+var mem={};
+function ls(k,v){try{if(v===undefined){var r=localStorage.getItem(k);return r===null?mem[k]===undefined?null:mem[k]:r}localStorage.setItem(k,v)}catch(e){if(v===undefined)return mem[k]===undefined?null:mem[k];mem[k]=v}}
+function getOrders(){try{return JSON.parse(ls("qq_orders")||"[]")}catch(e){return[]}}
+function setOrders(o){ls("qq_orders",JSON.stringify(o))}
+function nextId(){var o=getOrders(),m=parseInt(ls("qq_seq")||"100",10);o.forEach(function(x){if(x.id>m)m=x.id});return m+1}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function money(n){return n+" ج.م"}
+function fmtTime(t){try{return new Date(t).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})}catch(e){return t}}
+
+var S={view:"home",branch:null,cart:{},note:"",name:"",phone:"",pay:PAYS[0],err:"",pw:"",last:null,tab:"wait",sig:""};
+var app=document.getElementById("app"),crumb=document.getElementById("crumb");
+function go(v,extra){S.view=v;S.err="";if(extra)for(var k in extra)S[k]=extra[k];render();window.scrollTo(0,0)}
+function resetStudent(){S.cart={};S.note="";S.name="";S.phone="";S.pay=PAYS[0];S.branch=null}
+function findItem(id){var f=null;MENU.forEach(function(g){g.i.forEach(function(x){if(x.id===id)f=x})});return f}
+function cartTotal(){var t=0;for(var id in S.cart){t+=findItem(id).p*S.cart[id].q}return t}
+
+function render(){
+  var v=S.view,h="";
+  crumb.textContent=v==="home"?"":v[0]==="s"?"طالب"+(S.branch?" • "+S.branch:""):"كافتيريا"+(S.branch?" • "+S.branch:"");
+  if(v==="home")h=home();
+  else if(v==="sBranch")h=branchPick("اختر الفرع الذي تطلب منه","سيصل طلبك إلى هذا الفرع فقط.","pickS");
+  else if(v==="sMenu")h=menu();
+  else if(v==="sDone")h=done();
+  else if(v==="cBranch")h=branchPick("اختر فرع الكافتيريا","ثم أدخل كلمة المرور للدخول إلى لوحة الطلبات.","pickC");
+  else if(v==="cLogin")h=login();
+  else if(v==="cDash")h=dash();
+  app.innerHTML=h;
+  if(v==="cDash")S.sig=sigOf();
+}
+function home(){return '<h1>اطلب من كافتيريا الجامعة بدون طابور</h1><p class="lead">Quick Queue نظام طلبات للكافتيريا: يطلب الطالب من الفرع الأقرب، ويستلم رقم طلبه، وتجهزه الكافتيريا فوراً.</p>'+
+ '<div class="roles"><button class="role" data-a="student"><span class="ic">🎓</span><b>طالب</b><span>اختر الفرع، أضف أصنافك، واحصل على رقم طلبك.</span></button>'+
+ '<button class="role" data-a="cafe"><span class="ic">🍽️</span><b>كافتيريا</b><span>سجّل دخول فرعك وتابع الطلبات الواردة لحظة بلحظة.</span></button></div>'}
+function branchPick(t,s,act){var b=BRANCHES.map(function(x){return '<button class="branch'+(S.branch===x?' sel':'')+'" data-a="'+act+'" data-v="'+esc(x)+'">'+esc(x)+'</button>'}).join("");
+ return '<button class="back" data-a="home">‹ الرئيسية</button><h1>'+t+'</h1><p class="lead">'+s+'</p><div class="branches">'+b+'</div>'}
+
+function menu(){
+  var m=MENU.map(function(g){return '<div class="cat">'+g.c+'</div>'+g.i.map(function(x){return '<div class="item"><div><div class="nm">'+x.n+'</div><div class="pr">'+money(x.p)+'</div></div><button class="add" data-a="add" data-v="'+x.id+'">+ أضف</button></div>'}).join("")}).join("");
+  var ids=Object.keys(S.cart);
+  var lines=ids.length?ids.map(function(id){var it=findItem(id),c=S.cart[id];return '<div class="cartline"><div class="row"><b>'+it.n+'</b><span>'+money(it.p*c.q)+'</span></div><div class="row" style="margin-top:6px"><div class="qty"><button data-a="dec" data-v="'+id+'" aria-label="تقليل">−</button><b>'+c.q+'</b><button data-a="inc" data-v="'+id+'" aria-label="زيادة">+</button></div><button class="del" data-a="del" data-v="'+id+'">حذف</button></div><input data-f="line" data-v="'+id+'" placeholder="ملاحظة للصنف (مثل: بدون سلطة)" value="'+esc(c.note)+'"></div>'}).join(""):'<div class="empty">السلة فارغة. أضف صنفاً من المنيو.</div>';
+  var pays=PAYS.map(function(p){return '<div class="pay'+(S.pay===p?' sel':'')+'" data-a="pay" data-v="'+p+'" role="button" tabindex="0">'+p+'</div>'}).join("");
+  return '<button class="back" data-a="sBranch">‹ تغيير الفرع</button><h1>منيو '+esc(S.branch)+'</h1><p class="lead">أضف أصنافك ثم أكمل بياناتك لتأكيد الطلب.</p>'+
+  '<div class="layout"><div>'+m+'</div><div class="card" style="position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px)"><h2>طلبك</h2>'+lines+
+  '<div class="total">الإجمالي: '+money(cartTotal())+'</div>'+
+  '<div class="field"><label>ملاحظات / إضافات على الطلب</label><textarea data-f="note" placeholder="مثل: زيادة جبنة، إضافات زيادة">'+esc(S.note)+'</textarea></div>'+
+  '<div class="field"><label>اسم الطالب *</label><input data-f="name" value="'+esc(S.name)+'" autocomplete="name"></div>'+
+  '<div class="field"><label>رقم التليفون *</label><input data-f="phone" type="tel" inputmode="tel" value="'+esc(S.phone)+'" autocomplete="tel"></div>'+
+  '<div class="field"><label>طريقة الدفع</label><div class="pays">'+pays+'</div></div>'+
+  (S.err?'<div class="err" role="alert">'+S.err+'</div>':'')+
+  '<button class="btn acc block" data-a="confirm">تأكيد الطلب / حفظ</button></div></div>'}
+
+function done(){var o=S.last;if(!o)return home();
+  var li=o.items.map(function(i){return '<div class="sum"><span>'+esc(i.n)+' × '+i.q+(i.note?'<i>'+esc(i.note)+'</i>':'')+'</span><b>'+money(i.p*i.q)+'</b></div>'}).join("");
+  return '<div class="ticket"><div class="top"><small>تم استلام طلبك في Quick Queue</small><div class="num">#'+o.id+'</div><small>'+esc(o.branch)+'</small></div><div class="perf"></div><div class="body">'+li+
+  (o.note?'<div class="note">ملاحظات: '+esc(o.note)+'</div>':'')+
+  '<div class="sum" style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px"><b>الإجمالي</b><b>'+money(o.total)+'</b></div>'+
+  '<div class="meta">'+esc(o.name)+' • '+esc(o.phone)+' • '+esc(o.pay)+' • '+fmtTime(o.time)+'</div>'+
+  '<p style="margin:14px 0 0">احتفظ برقم الطلب، وسيُنادى عليه عند الجاهزية.</p>'+
+  '<div style="display:grid;gap:10px;margin-top:16px"><button class="btn acc" data-a="newOrder">طلب جديد</button><button class="btn ghost" data-a="home">العودة للشاشة الرئيسية</button></div></div></div>'}
+
+function login(){return '<button class="back" data-a="cBranch">‹ تغيير الفرع</button><h1>دخول '+esc(S.branch)+'</h1><p class="lead">أدخل كلمة المرور الخاصة بالكافتيريا.</p><div class="card" style="max-width:420px"><div class="field"><label>كلمة المرور</label><input id="pw" type="password" data-f="pw" autocomplete="current-password" value="'+esc(S.pw)+'"></div>'+(S.err?'<div class="err" role="alert">'+S.err+'</div>':'')+'<button class="btn acc block" data-a="login">دخول</button></div>'}
+
+function branchOrders(){return getOrders().filter(function(o){return o.branch===S.branch})}
+function sigOf(){return S.branch+"|"+S.tab+"|"+JSON.stringify(branchOrders().map(function(o){return[o.id,o.done]}))}
+function dash(){
+  var all=branchOrders(),w=all.filter(function(o){return!o.done}),d=all.filter(function(o){return o.done});
+  var list=(S.tab==="wait"?w:d.slice().reverse());
+  var cards=list.map(function(o){
+    var li=o.items.map(function(i){return '<li>'+esc(i.n)+' × <b>'+i.q+'</b>'+(i.note?'<div class="note">'+esc(i.note)+'</div>':'')+'</li>'}).join("");
+    return '<div class="order'+(o.done?' done':'')+'"><div class="row"><div><span class="id">#'+o.id+'</span><div class="meta">'+fmtTime(o.time)+'</div></div>'+(o.done?'<span class="badge">منجز ✓</span>':'<button class="chk" data-a="finish" data-v="'+o.id+'" aria-label="تم إنجاز الطلب">✓</button>')+'</div>'+
+    '<div><b>'+esc(o.name)+'</b> <span class="meta" dir="ltr">'+esc(o.phone)+'</span></div><ul>'+li+'</ul>'+(o.note?'<div class="note">ملاحظات الطلب: '+esc(o.note)+'</div>':'')+
+    '<div class="meta">الدفع: '+esc(o.pay)+' • الإجمالي: '+money(o.total)+'</div></div>'}).join("");
+  return '<div class="row" style="margin-bottom:14px;flex-wrap:wrap"><h1 style="margin:0">لوحة '+esc(S.branch)+'</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" data-a="clear">مسح سجل الطلبات</button><button class="btn ghost" data-a="logout">تسجيل خروج</button></div></div>'+
+  '<div class="stats"><div class="stat"><div class="n">'+w.length+'</div>طلبات منتظرة</div><div class="stat" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)"><div class="n" style="color:var(--ok)">'+d.length+'</div>طلبات منجزة</div></div>'+
+  '<div class="tabs"><button class="tab'+(S.tab==="wait"?' sel':'')+'" data-a="tab" data-v="wait">المنتظرة</button><button class="tab'+(S.tab==="done"?' sel':'')+'" data-a="tab" data-v="done">المنجزة</button></div>'+
+  (cards?'<div class="orders">'+cards+'</div>':'<div class="card empty">'+(S.tab==="wait"?'لا توجد طلبات منتظرة. ستظهر الطلبات الجديدة هنا فور وصولها.':'لم يتم إنجاز أي طلب بعد.')+'</div>')}
+
+function confirmOrder(){
+  var ids=Object.keys(S.cart);
+  if(!ids.length){S.err="أضف صنفاً واحداً على الأقل قبل التأكيد.";return render()}
+  if(!S.name.trim()){S.err="اسم الطالب مطلوب.";return render()}
+  if(!/^[0-9٠-٩+\s-]{7,15}$/.test(S.phone.trim())){S.err="أدخل رقم تليفون صحيح.";return render()}
+  var o={id:nextId(),branch:S.branch,name:S.name.trim(),phone:S.phone.trim(),pay:S.pay,note:S.note.trim(),total:cartTotal(),time:new Date().toISOString(),done:false,
+   items:ids.map(function(id){var it=findItem(id),c=S.cart[id];return{n:it.n,q:c.q,p:it.p,note:c.note.trim()}})};
+  var all=getOrders();all.push(o);setOrders(all);ls("qq_seq",String(o.id));
+  S.last=o;go("sDone")
+}
+
+app.addEventListener("click",function(e){
+  var t=e.target.closest("[data-a]");if(!t)return;
+  var a=t.getAttribute("data-a"),v=t.getAttribute("data-v");
+  if(a==="student"){resetStudent();go("sBranch")}
+  else if(a==="cafe"){S.branch=null;S.pw="";go("cBranch")}
+  else if(a==="home"){resetStudent();go("home")}
+  else if(a==="pickS"){S.branch=v;go("sMenu")}
+  else if(a==="pickC"){S.branch=v;S.pw="";go("cLogin")}
+  else if(a==="sBranch")go("sBranch");
+  else if(a==="cBranch")go("cBranch");
+  else if(a==="add"||a==="inc"){if(!S.cart[v])S.cart[v]={q:0,note:""};S.cart[v].q++;render()}
+  else if(a==="dec"){S.cart[v].q--;if(S.cart[v].q<=0)delete S.cart[v];render()}
+  else if(a==="del"){delete S.cart[v];render()}
+  else if(a==="pay"){S.pay=v;render()}
+  else if(a==="confirm")confirmOrder();
+  else if(a==="newOrder"){var b=S.branch;resetStudent();S.branch=b;go("sMenu")}
+  else if(a==="login"){var val=(document.getElementById("pw").value||"");S.pw="";if(val===PASS)go("cDash",{tab:"wait"});else{S.err="كلمة المرور غير صحيحة. حاول مرة أخرى.";render()}}
+  else if(a==="logout"){S.branch=null;go("home")}
+  else if(a==="tab"){S.tab=v;render()}
+  else if(a==="finish"){var all=getOrders();all.forEach(function(o){if(String(o.id)===v){o.done=true;o.doneAt=new Date().toISOString()}});setOrders(all);render()}
+  else if(a==="clear"){if(S.confirmClear){setOrders([]);ls("qq_seq","100");S.confirmClear=false;render()}else{S.confirmClear=true;t.textContent="اضغط مرة أخرى للتأكيد";setTimeout(function(){S.confirmClear=false;if(S.view==="cDash")render()},4000)}}
+});
+app.addEventListener("input",function(e){
+  var f=e.target.getAttribute("data-f");if(!f)return;
+  if(f==="name")S.name=e.target.value;
+  else if(f==="phone")S.phone=e.target.value;
+  else if(f==="note")S.note=e.target.value;
+  else if(f==="pw")S.pw=e.target.value;
+  else if(f==="line"){var id=e.target.getAttribute("data-v");if(S.cart[id])S.cart[id].note=e.target.value}
+});
+app.addEventListener("keydown",function(e){
+  if(e.key==="Enter"&&e.target.id==="pw"){e.preventDefault();app.querySelector('[data-a="login"]').click()}
+  if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("pay")){e.preventDefault();e.target.click()}
+});
+document.getElementById("brand").addEventListener("click",function(){resetStudent();go("home")});
+function refreshDash(){if(S.view==="cDash"&&sigOf()!==S.sig)render()}
+window.addEventListener("storage",refreshDash);
+setInterval(refreshDash,1500);
+render();
+</script>
+</body>
+</html>
