@@ -178,15 +178,12 @@ main{padding-bottom:96px}
 <script>
 var SB_URL="https://hpgfmjikzvdgdhtwdgac.supabase.co",SB_KEY="sb_publishable_XyFnmbVGVyzpZNcjMjkncA__kEV9ONK";
 var VAPID="PASTE_VAPID_PUBLIC_KEY";   // مفتاح VAPID العام (للإشعارات الخارجية)
-var BYPASS_OTP=true;                   // true = دخول سريع بكلمة مرور بدون OTP | false = إيميل + كود OTP
-var ALLOWED=[];                        // نطاقات الإيميل الجامعي المسموحة، مثال: ["hu.edu.eg"] (فاضية = أي إيميل)
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
 var ST=["received","confirmed","preparing","ready","collected"],STL=["تم إرسال الطلب","تم التأكيد","قيد التحضير","جاهز للاستلام","تم الاستلام"],STI=["📥","👍","👨‍🍳","✅","🤝"];
 var PAYS=[{n:"cash",l:"كاش عند الاستلام",i:"💵"},{n:"instapay",l:"إنستاباي",i:"📲"}];
 var PST={pending_cash:"دفع كاش عند الاستلام",pending_verification:"في انتظار التحقق من الدفع",approved:"تم قبول الدفع ✓",rejected:"تم رفض الدفع ✗",paid:"تم الدفع ✓"};
 function payL(c){var p=PAYS.filter(function(x){return x.n===c})[0];return p?p.l:c}
 function qn(o){return "Q-"+String(o.queue_no||o.num||0).padStart(3,"0")}
-function pseudo(p){return "p"+p+"@phone.quickqueue.app"}
 var $=function(i){return document.getElementById(i)},tm;
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function money(n){return (Math.round(n*100)/100)+" ج.م"}
@@ -194,7 +191,7 @@ function fmtT(t){try{return new Date(t).toLocaleString("ar-EG",{day:"numeric",mo
 function val(i){var e=$(i);return e?e.value.trim():""}
 function sess(k,v){try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){return null}}
 function toast(m){var t=$("toast");t.innerHTML='<div class="tt">'+esc(m)+'</div>';clearTimeout(tm);tm=setTimeout(function(){t.innerHTML=""},2600)}
-async function rpc(fn,a){var r=await sb.rpc(fn,a);if(r.error)throw new Error(r.error.message);return r.data}
+async function rpc(fn,a){var r=await sb.rpc(fn,a);if(r.error){if(r.error.message.indexOf("انتهت الجلسة")>=0&&S.tok){dropSession();go("auth")}throw new Error(r.error.message)}return r.data}
 function fail(e){toast(e.message||"حدث خطأ")}
 function normPhone(s){s=String(s||"").replace(/[٠-٩]/g,function(d){return"٠١٢٣٤٥٦٧٨٩".indexOf(d)}).replace(/\D/g,"");if(s.indexOf("0020")===0)s="0"+s.slice(4);else if(s.length===12&&s.indexOf("20")===0)s="0"+s.slice(2);return s}
 function emo(c){var k=[["مشروب","🥤"],["قهوة","☕"],["عصير","🧃"],["فطار","🍳"],["ساندوتش","🥪"],["كريب","🥞"],["حلوي","🍮"],["سناك","🍫"],["وجب","🍽️"],["برجر","🍔"],["بيتزا","🍕"],["باستا","🍝"],["سلط","🥗"]];for(var i=0;i<k.length;i++)if(String(c).indexOf(k[i][0])>=0)return k[i][1];return"🍴"}
@@ -205,63 +202,49 @@ function err(){return S.err?'<div class="err" role="alert">'+esc(S.err)+'</div>'
 var S={view:"home",cafes:[],cafe:null,menu:[],loading:false,cat:"",q:"",cart:[],sheet:null,cartOpen:false,pay:PAYS[0].n,usePts:false,onote:"",
  email:"",err:"",user:null,prof:null,orders:[],my:null,log:[],sigM:"",
  st:null,sOrd:[],sMenu:[],cf:null,sTab:"orders",sSub:"wait",found:null,fphone:"",ms:null,sigS:"",
- adm:null,acafes:[],live:{},rewards:[],vouchers:[],ref:"",proof:"",voucher:"",regm:"phone",srew:[],upl:false};
+ adm:null,acafes:[],tok:"",live:{},rewards:[],vouchers:[],ref:"",proof:"",voucher:"",srew:[],upl:false};
 
 /* ---------- حسابات الطلاب ---------- */
 async function loadCafes(){var r=await sb.from("cafeterias").select("id,name,active,is_open,point_value,earn_every,avg_prep_minutes,location,pay_info,sort").eq("active",true).order("sort");S.cafes=r.data||[];if(S.cafe)S.cafe=S.cafes.filter(function(c){return c.id===S.cafe.id})[0]||null}
-async function loadProfile(){if(!S.user){S.prof=null;return}var r=await sb.from("profiles").select("*").eq("id",S.user.id).maybeSingle();S.prof=r.data||null}
-async function loadMine(){var r=await sb.from("orders").select("*").order("created_at",{ascending:false}).limit(100);if(r.data)applyOrders(r.data)}
+function saveSession(k){S.tok=k;try{localStorage.setItem("qq_tok",k)}catch(e){}}
+function dropSession(){S.tok="";S.user=null;S.prof=null;S.orders=[];S.my=null;S.vouchers=[];S.log=[];try{localStorage.removeItem("qq_tok")}catch(e){}if(chMine){sb.removeChannel(chMine);chMine=null}}
+async function loadProfile(){if(!S.tok){S.prof=null;return}try{var p=await rpc("user_me",{p_token:S.tok});S.prof=p;S.user=p?{id:p.id}:null}catch(e){S.prof=null}}
+async function loadMine(){var d=await rpc("my_orders",{p_token:S.tok});if(d)applyOrders(d)}
 function notifyStatus(o){var m={confirmed:"👍 تم تأكيد طلبك "+qn(o),preparing:"👨‍🍳 طلبك "+qn(o)+" قيد التحضير",ready:"✅ طلبك "+qn(o)+" جاهز للاستلام!",collected:"🤝 تم تسليم طلبك "+qn(o)}[o.status];if(m){toast(m);if(navigator.vibrate)navigator.vibrate([200,100,200])}}
 function applyOrders(list){var old={};S.orders.forEach(function(o){old[o.id]=o.status});list.forEach(function(o){if(old[o.id]&&old[o.id]!==o.status)notifyStatus(o)});S.orders=list;if(S.my){var m=list.filter(function(o){return o.id===S.my.id})[0];if(m)S.my=m}}
 function sigMine(){return JSON.stringify(S.orders.map(function(o){return[o.id,o.status]}))+(S.prof?S.prof.points:"")}
-async function refreshMine(){if(!S.user||!S.prof)return;try{await loadMine();var s=sigMine();if(s!==S.sigM){S.sigM=s;if(["orders","track","me","menu","rewards"].indexOf(S.view)>=0)render()}}catch(e){}}
+async function refreshMine(){if(!S.user||!S.prof)return;try{await loadMine();await loadProfile();var s=sigMine();if(s!==S.sigM){S.sigM=s;if(["orders","track","me","menu","rewards"].indexOf(S.view)>=0)render()}}catch(e){}}
 var chMine=null;
-function subMine(){if(chMine){sb.removeChannel(chMine);chMine=null}if(!S.user)return;chMine=sb.channel("qq-me-"+S.user.id).on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"student_id=eq."+S.user.id},function(){refreshMine()}).subscribe()}
+function subMine(){if(chMine){sb.removeChannel(chMine);chMine=null}if(!S.user)return;chMine=sb.channel("qq-me-"+S.user.id).on("postgres_changes",{event:"*",schema:"public",table:"user_pings",filter:"user_id=eq."+S.user.id},function(){refreshMine()}).subscribe()}
 async function enterStudent(){await loadCafes();if(S.cafes.length&&!S.cafe)await pickCafe(S.cafes[0].id,true);loadLive();loadVouchers();go("menu");subMine();refreshMine()}
 async function pickCafe(id,silent){var c=S.cafes.filter(function(x){return x.id===id})[0];if(!c)return;if(S.cafe&&S.cafe.id!==id&&S.cart.length){S.cart=[];if(!silent)toast("تم تفريغ السلة لتغيير الكافتريا")}S.cafe=c;S.cat="";S.loading=true;if(!silent)upd();var r=await sb.from("menu_items").select("*").eq("cafe_id",id).eq("available",true).order("sort");S.menu=r.data||[];S.loading=false;loadRewards();if(!silent)upd()}
-async function sendOtp(){var em=val("em").toLowerCase();S.err="";
-  if(!/^\S+@\S+\.\S+$/.test(em)){S.err="أدخل إيميل صحيح";return render()}
-  if(ALLOWED.length&&!ALLOWED.some(function(d){return em.slice(-(d.length+1))==="@"+d||em.slice(-(d.length+1))==="."+d})){S.err="استخدم إيميلك الجامعي";return render()}
-  S.email=em;var r=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});
-  if(r.error){S.err=r.error.message;return render()}go("otp")}
-async function verifyOtp(){var code=val("otp").replace(/\s/g,"");if(code.length<6){S.err="أدخل الكود كاملاً";return render()}
-  var r=await sb.auth.verifyOtp({email:S.email,token:code,type:"email"});if(r.error){S.err="الكود غير صحيح أو منتهي";return render()}
-  S.user=r.data.user;S.err="";await loadProfile();if(S.prof)enterStudent();else go("profile")}
-async function saveProfile(){var n=val("pn"),p=normPhone(val("pp")),u=val("pu");S.err="";
-  if(!n||!u){S.err="الاسم والجامعة مطلوبان";return render()}
-  if(!/^01[0-9]{9}$/.test(p)){S.err="أدخل رقم موبايل مصري صحيح (11 رقم)";return render()}
-  var r=await sb.from("profiles").insert({id:S.user.id,name:n,phone:p,university:u,email:S.user.email,student_id:val("ps")||null});
-  if(r.error){S.err=r.error.code==="23505"?"رقم التليفون ده مسجل بحساب تاني":r.error.message;return render()}
-  await loadProfile();enterStudent()}
 async function enablePush(){
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!window.Notification)return toast("المتصفح لا يدعم الإشعارات. على الآيفون أضف الموقع للشاشة الرئيسية أولاً.");
   if(VAPID.indexOf("PASTE")===0)return toast("مفتاح VAPID غير مضبوط في الصفحة");
   try{var p=await Notification.requestPermission();if(p!=="granted")return toast("تم رفض إذن الإشعارات");
     var reg=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;
     var sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});
-    var j=sub.toJSON();var r=await sb.from("push_subs").upsert({user_id:S.user.id,endpoint:j.endpoint,sub:j},{onConflict:"endpoint"});
-    if(r.error)throw r.error;toast("تم تفعيل الإشعارات ✓");render()}catch(e){fail(e)}}
+    var j=sub.toJSON();await rpc("save_push_sub",{p_token:S.tok,p_endpoint:j.endpoint,p_sub:j});
+    toast("تم تفعيل الإشعارات ✓");render()}catch(e){fail(e)}}
 function u8(b){var p="=".repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
 async function loadRewards(){if(!S.cafe)return;var r=await sb.from("rewards").select("*").eq("cafe_id",S.cafe.id).eq("active",true).order("cost");S.rewards=r.data||[]}
-async function loadVouchers(){if(!S.user)return;var r=await sb.from("vouchers").select("*").eq("used",false).order("created_at",{ascending:false});S.vouchers=r.data||[]}
+async function loadVouchers(){if(!S.tok)return;try{S.vouchers=(await rpc("my_vouchers",{p_token:S.tok}))||[]}catch(e){}}
 async function loadLive(){try{var d=await rpc("cafe_live",{}),m={};(d||[]).forEach(function(x){m[x.id]=x});S.live=m;if(S.view==="menu"&&$("cafestrip"))$("cafestrip").innerHTML=cafeStrip()}catch(e){}}
-async function doLogin(){var id=val("li"),pw=$("lp").value;S.err="";if(!id||!pw){S.err="أدخل الموبايل أو الإيميل وكلمة المرور";return render()}
-  var em=id.indexOf("@")>0?id.toLowerCase():pseudo(normPhone(id));
-  var r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){S.err="بيانات الدخول غير صحيحة";return render()}
-  S.user=r.data.user;await loadProfile();if(S.prof)enterStudent();else go("reg")}
-async function doRegister(){S.err="";var n=val("rn"),ph=normPhone(val("rp")),pw=$("rw")?$("rw").value:"",u=val("ru"),sid=val("rs"),em=S.regm==="email"&&$("re")?val("re").toLowerCase():"";
+async function loginWith(ph,pw){var d=await rpc("user_login",{p_phone:ph,p_password:pw});if(d.error)throw new Error(d.error);saveSession(d.token);S.prof=d.user;S.user={id:d.user.id};return d}
+async function doLogin(){S.err="";var ph=normPhone(val("li")),pw=$("lp").value;
+  if(!/^01[0-9]{9}$/.test(ph)||!pw){S.err="أدخل رقم الموبايل (11 رقم) وكلمة المرور";return render()}
+  try{await loginWith(ph,pw);enterStudent()}catch(e){S.err=e.message;render()}}
+async function doRegister(){S.err="";var n=val("rn"),ph=normPhone(val("rp")),pw=$("rw").value,u=val("ru"),sid=val("rs");
   if(!n||!u){S.err="الاسم والجامعة مطلوبان";return render()}
   if(!/^01[0-9]{9}$/.test(ph)){S.err="أدخل رقم موبايل مصري صحيح (11 رقم يبدأ بـ 01)";return render()}
-  if(!S.user){
-    if(S.regm==="email"&&!/^\S+@\S+\.\S+$/.test(em)){S.err="أدخل إيميل صحيح";return render()}
-    if(pw.length<6){S.err="كلمة المرور 6 أحرف على الأقل";return render()}
-    var ae=S.regm==="email"?em:pseudo(ph),r=await sb.auth.signUp({email:ae,password:pw});
-    if(r.error){S.err=/registered/i.test(r.error.message)?"الحساب موجود بالفعل. سجّل دخول":r.error.message;return render()}
-    var us=r.data.user;if(!r.data.session){var l=await sb.auth.signInWithPassword({email:ae,password:pw});if(l.error){S.err="تم إنشاء الحساب لكن الدخول الفوري غير مفعّل: عطّل Confirm email من Supabase > Authentication > Providers > Email.";return render()}us=l.data.user}
-    S.user=us}
-  var p=await sb.from("profiles").insert({id:S.user.id,name:n,phone:ph,university:u,email:em||S.user.email||null,student_id:sid||null});
-  if(p.error){S.err=p.error.code==="23505"?"رقم التليفون ده مسجل بحساب تاني":p.error.message;return render()}
-  await loadProfile();enterStudent()}
+  if(pw.length<6){S.err="كلمة المرور 6 أحرف على الأقل";return render()}
+  if(S.sending)return;S.sending=true;render();
+  var r=await sb.from("users").insert({name:n,phone:ph,password:pw,university:u,student_id:sid||null});   // إدخال مباشر في جدول users
+  S.sending=false;
+  if(r.error){S.err=r.error.code==="23505"?"رقم التليفون ده مسجل بالفعل. سجّل دخول بدل ما تنشئ حساب جديد":r.error.message;return render()}
+  S.okname=n;S.okphone=ph;S.okin=false;
+  try{await loginWith(ph,pw);S.okin=true}catch(e){}
+  go("regok")}
 function compress(file,crop){return new Promise(function(res,rej){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){var w=img.width,h=img.height,sx=0,sy=0,sw=w,sh=h;if(crop){sh=w*3/4;if(sh>h){sh=h;sw=h*4/3}sx=(w-sw)/2;sy=(h-sh)/2}var k=Math.min(1,(crop?1000:1200)/sw),c=document.createElement("canvas");c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);c.toBlob(function(b){URL.revokeObjectURL(u);b?res(b):rej(new Error("فشل ضغط الصورة"))},"image/jpeg",0.82)};img.onerror=function(){rej(new Error("ملف الصورة غير صالح"))};img.src=u})}
 async function upImg(file,bucket,folder,crop){
   if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("الصيغة المسموحة: JPG أو PNG أو WebP");
@@ -271,7 +254,7 @@ async function upImg(file,bucket,folder,crop){
   return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl}
 async function placeOrder(){if(!S.cart.length)return;S.err="";
   if(S.pay==="instapay"&&!S.ref.trim()&&!S.proof){S.err="أدخل رقم العملية أو ارفع صورة الإيصال";return ov()}
-  try{var d=await rpc("place_order",{p_cafe:S.cafe.id,p_items:S.cart.map(function(l){return{id:l.id,q:l.q,note:l.note,add:l.add}}),p_pay:S.pay,p_note:S.onote,p_use_points:S.usePts,p_ref:S.ref.trim()||null,p_proof:S.proof||null,p_voucher:S.voucher||null});
+  try{var d=await rpc("place_order",{p_token:S.tok,p_cafe:S.cafe.id,p_items:S.cart.map(function(l){return{id:l.id,q:l.q,note:l.note,add:l.add}}),p_pay:S.pay,p_note:S.onote,p_use_points:S.usePts,p_ref:S.ref.trim()||null,p_proof:S.proof||null,p_voucher:S.voucher||null});
     S.my=d;S.cart=[];S.onote="";S.usePts=false;S.ref="";S.proof="";S.voucher="";S.cartOpen=false;await loadProfile();await loadMine();loadVouchers();go("track")}
   catch(e){S.err=e.message;ov()}}
 
@@ -308,18 +291,14 @@ function header(){
 function nav(){if(!(S.user&&S.prof&&["menu","orders","track","rewards","me"].indexOf(S.view)>=0))return"";var v=S.view==="track"?"orders":S.view,n=activeCount();
   return [["menu","🍽️","المنيو"],["orders","🧾","طلباتي"],["rewards","🎁","المكافآت"],["me","👤","حسابي"]].map(function(x){return '<button class="'+(v===x[0]?'sel':'')+'" data-a="nav" data-v="'+x[0]+'"><i>'+x[1]+'</i>'+x[2]+(x[0]==="orders"&&n?'<span class="bdg">'+n+'</span>':'')+'</button>'}).join("")}
 function pill(){var c=cnt();if(S.view!=="menu"||!c)return"";return '<button class="cpill" data-a="cart"><span>🛒 '+c+' '+(c===1?'صنف':'أصناف')+'</span><b>'+money(total())+'</b><span>عرض السلة ›</span></button>'}
-function render(){var v=S.view,F={home:home,auth:auth,reg:regv,otp:otpv,profile:profv,menu:shop,orders:ordersv,track:track,rewards:rewardsv,me:me,cLogin:cLogin,cDash:cDash,aLogin:aLogin,aDash:aDash};
+function render(){var v=S.view,F={home:home,auth:auth,reg:regv,regok:regok,menu:shop,orders:ordersv,track:track,rewards:rewardsv,me:me,cLogin:cLogin,cDash:cDash,aLogin:aLogin,aDash:aDash};
   $("hd").innerHTML=header();$("app").innerHTML=F[v]();$("nav").innerHTML=nav();$("pill").innerHTML=pill();ov()}
 function go(v){S.view=v;S.err="";render();window.scrollTo(0,0)}
 function upd(){if(S.view!=="menu"||!$("grid"))return render();$("hd").innerHTML=header();$("cats").innerHTML=cats();$("grid").innerHTML=grid();$("cafestrip").innerHTML=cafeStrip();$("nav").innerHTML=nav();$("pill").innerHTML=pill()}
 function home(){return '<h1>اطلب من كافتريا الجامعة بدون طابور</h1><p class="lead">سجّل بإيميلك الجامعي، اطلب، واستلم إشعار أول ما طلبك يبقى جاهز.</p><div class="roles"><button class="role" data-a="student"><span class="ic">🎓</span><b>طالب</b><span>سجّل دخول، اطلب، واجمع نقاط ولاء.</span></button><button class="role" data-a="cafe"><span class="ic">🍽️</span><b>كافتريا / كاشير</b><span>إدارة الطلبات والمنيو والنقاط.</span></button></div><div style="text-align:center"><button class="link" data-a="admin">إدارة المنصة</button></div>'}
-function auth(){
-  if(!BYPASS_OTP)return '<button class="back" data-a="home">‹ الرئيسية</button><h1>تسجيل الدخول</h1><p class="lead">أدخل إيميلك الجامعي وهنبعتلك كود تحقق (OTP) للتأكد إنك طالب حقيقي.</p><div class="box" style="margin:0">'+fld("الإيميل الجامعي","em",S.email,'type="email" dir="ltr" autocomplete="email" placeholder="name@university.edu.eg"')+err()+'<button class="btn ac bk" data-a="sendotp">إرسال كود التحقق</button></div>';
-  return '<button class="back" data-a="home">‹ الرئيسية</button><h1>تسجيل الدخول</h1><div class="note" style="margin-bottom:12px">⚡ الدخول السريع مفعّل (بدون OTP)</div><div class="box" style="margin:0">'+fld("رقم الموبايل أو الإيميل","li","",'dir="ltr" autocomplete="username" placeholder="01XXXXXXXXX"')+fld("كلمة المرور","lp","",'type="password" autocomplete="current-password"')+err()+'<button class="btn ac bk" data-a="login">دخول</button><button class="link" data-a="toreg">مفيش عندك حساب؟ سجّل الآن</button></div>'}
-function regv(){var em=S.regm==="email",u=!!S.user;
-  return '<button class="back" data-a="'+(u?'home':'auth')+'">‹ رجوع</button><h1>'+(u?'أكمل بيانات حسابك':'إنشاء حساب')+'</h1><div class="box" style="margin:0">'+(u?'':'<div class="tabs"><button class="cat'+(!em?' sel':'')+'" data-a="regm" data-v="phone">📱 بالموبايل</button><button class="cat'+(em?' sel':'')+'" data-a="regm" data-v="email">✉️ بالإيميل</button></div>')+fld("الاسم بالكامل","rn","",'autocomplete="name"')+fld("رقم الموبايل (+20)","rp","",'type="tel" inputmode="tel" dir="ltr" placeholder="01XXXXXXXXX"')+(em&&!u?fld("الإيميل","re","",'type="email" dir="ltr" autocomplete="email"'):'')+(u?'':fld("كلمة المرور (6 أحرف+)","rw","",'type="password" autocomplete="new-password"'))+fld("الجامعة","ru","",'list="unis" placeholder="مثال: جامعة هليوبوليس"')+'<datalist id="unis"><option value="جامعة هليوبوليس"></datalist>'+fld("رقم الطالب (اختياري)","rs","")+err()+'<button class="btn ac bk" data-a="register">إنشاء الحساب</button></div>'}
-function otpv(){return '<button class="back" data-a="auth">‹ تغيير الإيميل</button><h1>أدخل كود التحقق</h1><p class="lead">بعتنا كود على <b dir="ltr">'+esc(S.email)+'</b>. لو ماوصلش شوف الـ Spam.</p><div class="box" style="margin:0">'+fld("الكود","otp","",'inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="8" style="font-size:24px;letter-spacing:6px;text-align:center"')+err()+'<button class="btn ac bk" data-a="verify">تأكيد</button><button class="link" data-a="sendotp2">إعادة إرسال الكود</button></div>'}
-function profv(){return '<h1>أكمل بياناتك</h1><p class="lead">بنحتاجها مرة واحدة بس. رقم التليفون هو اللي بيربط نقاطك بحسابك.</p><div class="box" style="margin:0">'+fld("الاسم بالكامل","pn","",'autocomplete="name"')+fld("رقم التليفون","pp","",'type="tel" inputmode="tel" dir="ltr" placeholder="01XXXXXXXXX"')+fld("الجامعة","pu","",'list="unis" placeholder="مثال: جامعة هليوبوليس"')+fld("رقم الطالب (اختياري)","ps","")+'<datalist id="unis"><option value="جامعة هليوبوليس"></datalist>'+err()+'<button class="btn ac bk" data-a="saveprof">حفظ والمتابعة</button></div>'}
+function auth(){return '<button class="back" data-a="home">‹ الرئيسية</button><h1>تسجيل الدخول</h1><div class="box" style="margin:0">'+fld("رقم الموبايل","li","",'type="tel" inputmode="tel" dir="ltr" autocomplete="username" placeholder="01XXXXXXXXX"')+fld("كلمة المرور","lp","",'type="password" autocomplete="current-password"')+err()+'<button class="btn ac bk" data-a="login">دخول</button><button class="link" data-a="toreg">مفيش عندك حساب؟ أنشئ حساب جديد</button></div>'}
+function regv(){return '<button class="back" data-a="auth">‹ رجوع</button><h1>إنشاء حساب</h1><div class="box" style="margin:0">'+fld("الاسم بالكامل","rn","",'autocomplete="name"')+fld("رقم الهاتف","rp","",'type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="01XXXXXXXXX"')+fld("كلمة المرور (6 أحرف على الأقل)","rw","",'type="password" autocomplete="new-password"')+fld("الجامعة","ru","",'list="unis" placeholder="مثال: جامعة هليوبوليس"')+'<datalist id="unis"><option value="جامعة هليوبوليس"></datalist>'+fld("رقم الطالب (اختياري)","rs","",'inputmode="numeric"')+err()+'<button class="btn ac bk" data-a="register"'+(S.sending?' disabled':'')+'>'+(S.sending?'جاري الحفظ...':'إنشاء الحساب')+'</button></div>'}
+function regok(){return '<div class="box" style="text-align:center"><div style="font-size:64px;line-height:1">✅</div><h1 style="margin:10px 0 6px">تم إنشاء حسابك بنجاح!</h1><p class="lead" style="margin:0 auto 16px">أهلاً <b>'+esc(S.okname)+'</b>، تم حفظ بياناتك. رقم دخولك: <b dir="ltr">'+esc(S.okphone)+'</b></p><button class="btn ac bk" data-a="'+(S.okin?'start':'auth')+'">'+(S.okin?'ابدأ الطلب 🍽️':'سجّل دخول')+'</button></div>'}
 function catList(){var a=[];S.menu.forEach(function(i){if(a.indexOf(i.category)<0)a.push(i.category)});return a}
 function cats(){return '<button class="cat'+(!S.cat?' sel':'')+'" data-a="cat" data-v="">الكل</button>'+catList().map(function(x){return '<button class="cat'+(S.cat===x?' sel':'')+'" data-a="cat" data-v="'+esc(x)+'">'+emo(x)+' '+esc(x)+'</button>'}).join("")}
 function tagsHtml(t){var M={vegetarian:"🌱 نباتي",spicy:"🌶️ حار",popular:"⭐ الأكثر طلباً"};return (t||[]).filter(function(x){return M[x]}).map(function(x){return '<span class="tg">'+M[x]+'</span>'}).join("")}
@@ -350,7 +329,7 @@ function rewardsv(){var p=S.prof;if(!p)return home();var pts=p.points,rw=S.rewar
   (S.vouchers.length?'<h2 style="margin-top:16px">قسائمي</h2>'+S.vouchers.map(function(v){return '<div class="item"><div><div class="nm">🎟️ '+esc(v.name)+'</div><div class="sm">خصم '+money(v.discount)+' • بتظهر في السلة عند الدفع</div></div><b dir="ltr">'+esc(v.code)+'</b></div>'}).join(""):'')+
   '<h2 style="margin-top:16px">سجل النقاط</h2><div class="box" style="margin:0;max-width:560px">'+(S.log.length?S.log.map(function(l){return '<div class="hist"><span>'+esc(l.reason)+'<div class="sm">'+fmtT(l.created_at)+'</div></span><span class="'+(l.delta>0?'pos':'neg')+'">'+(l.delta>0?'+':'')+l.delta+'</span></div>'}).join(""):'<div class="sm">لا توجد حركات بعد.</div>')+'</div>'}
 function me(){var p=S.prof;if(!p)return home();var pushOn=window.Notification&&Notification.permission==="granted";
-  return '<h1>حسابي</h1><div class="box" style="margin:0 0 12px;max-width:560px"><div class="row"><div><b style="font-size:19px">'+esc(p.name)+'</b><div class="sm" dir="ltr">'+esc(p.phone)+'</div><div class="sm">'+esc(p.university)+' • <span dir="ltr">'+esc(p.email||"")+'</span></div></div><div style="text-align:center"><div class="qn" style="font-size:40px">'+p.points+'</div><div class="sm">نقطة</div></div></div></div>'+
+  return '<h1>حسابي</h1><div class="box" style="margin:0 0 12px;max-width:560px"><div class="row"><div><b style="font-size:19px">'+esc(p.name)+'</b><div class="sm" dir="ltr">'+esc(p.phone)+'</div><div class="sm">'+esc(p.university)+''+(p.student_id?' • رقم الطالب: '+esc(p.student_id):'')+'</div></div><div style="text-align:center"><div class="qn" style="font-size:40px">'+p.points+'</div><div class="sm">نقطة</div></div></div></div>'+
   '<div class="box" style="margin:0 0 12px;max-width:560px"><h2>الإشعارات</h2><p class="sm" style="margin-top:0">استلم إشعار على موبايلك أول ما طلبك يتغير حتى لو الموقع مقفول.</p>'+(pushOn?'<div class="wa">🔔 الإشعارات مفعّلة على هذا الجهاز</div>':'<button class="btn ac bk" data-a="push">تفعيل الإشعارات</button>')+'</div>'+
   '<div class="box" style="margin:0 0 12px;max-width:560px"><h2>سجل النقاط</h2>'+(S.log.length?S.log.map(function(l){return '<div class="hist"><span>'+esc(l.reason)+'<div class="sm">'+fmtT(l.created_at)+'</div></span><span class="'+(l.delta>0?'pos':'neg')+'">'+(l.delta>0?'+':'')+l.delta+'</span></div>'}).join(""):'<div class="sm">لا توجد حركات بعد. اشحن نقاط من كاشير الكافتريا.</div>')+'</div><button class="btn dg bk" style="max-width:560px" data-a="logout">تسجيل خروج</button>'}
 function ov(){var h="";
@@ -406,10 +385,8 @@ var A={};
 A.home=function(){S.cartOpen=false;S.sheet=null;S.ms=null;S.adm=null;go("home")};
 A.student=async function(){if(S.user&&S.prof)enterStudent();else if(S.user)go("profile");else go("auth")};
 A.auth=function(){go("auth")};
-A.sendotp=sendOtp;A.verify=verifyOtp;A.saveprof=saveProfile;
-A.sendotp2=async function(){var r=await sb.auth.signInWithOtp({email:S.email,options:{shouldCreateUser:true}});toast(r.error?r.error.message:"تم إرسال كود جديد")};
 A.nav=function(v){S.cartOpen=false;S.sheet=null;if(v==="me"){sb.from("points_log").select("*").order("created_at",{ascending:false}).limit(10).then(function(r){S.log=r.data||[];if(S.view==="me")render()})}if(v==="orders"||v==="me")refreshMine();go(v)};
-A.logout=async function(){await sb.auth.signOut();S.user=null;S.prof=null;S.orders=[];S.my=null;if(chMine){sb.removeChannel(chMine);chMine=null}go("home")};
+A.logout=async function(){try{await rpc("user_logout",{p_token:S.tok})}catch(e){}dropSession();go("home")};
 A.push=enablePush;
 A.cat=function(v){S.cat=v;upd()};
 A.gomenu=function(){$("cats").scrollIntoView({behavior:"smooth"})};
@@ -427,7 +404,7 @@ A.pay=function(v){S.pay=v;ov()};
 A.upts=function(){S.usePts=!S.usePts;ov()};
 A.place=placeOrder;
 A.opent=function(v){S.my=S.orders.filter(function(o){return o.id===v})[0];go("track")};
-A.mycollect=async function(){try{await rpc("student_collect",{p_order:S.my.id});await loadProfile();await loadMine();render()}catch(e){fail(e)}};
+A.mycollect=async function(){try{await rpc("student_collect",{p_token:S.tok,p_order:S.my.id});await loadProfile();await loadMine();render()}catch(e){fail(e)}};
 A.cafe=async function(){await loadCafes();go("cLogin")};
 A.slogin=staffLogin;
 A.slogout=function(){if(chStaff){sb.removeChannel(chStaff);chStaff=null}S.st=null;sess("qq_st",null);go("home")};
@@ -451,17 +428,18 @@ A.asave=async function(v){var id=v==="new"?null:v;S.err="";try{await rpc("admin_
 A.adel=async function(v){if(!confirm("حذف الكافتريا ومنيوها وطلباتها نهائياً؟"))return;try{await rpc("admin_cafe_delete",{p_pass:S.adm,p_id:v});await loadAdmin();render()}catch(e){fail(e)}};
 A.apass=async function(){try{await rpc("admin_set_pass",{p_pass:S.adm,p_new:val("apw")});S.adm=val("apw");toast("تم تغيير كلمة مرور الإدارة ✓")}catch(e){fail(e)}};
 function syncMs(){var m=S.ms;if(!m||!$("mn"))return;m.category=val("mc");m.name=val("mn");m.price=val("mp");m.description=val("md");m.addtxt=val("mad");m.tags=["vegetarian","spicy","popular"].filter(function(x){return $("mt_"+x)&&$("mt_"+x).checked});m.available=$("ma").checked}
-A.student=function(){if(S.user&&S.prof)enterStudent();else if(S.user)go(BYPASS_OTP?"reg":"profile");else go("auth")};
+A.student=function(){if(S.user&&S.prof)enterStudent();else go("auth")};
+A.start=function(){if(S.user&&S.prof)enterStudent();else go("auth")};
 A.login=doLogin;A.register=doRegister;
-A.toreg=function(){S.regm="phone";go("reg")};
-A.regm=function(v){S.regm=v;render()};
-A.nav=function(v){S.cartOpen=false;S.sheet=null;if(v==="me"||v==="rewards"){sb.from("points_log").select("*").order("created_at",{ascending:false}).limit(15).then(function(r){S.log=r.data||[];if(S.view===v)render()})}if(v==="rewards"){loadRewards().then(function(){if(S.view==="rewards")render()});loadVouchers().then(function(){if(S.view==="rewards")render()})}if(v==="orders"||v==="me"||v==="rewards")refreshMine();go(v)};
+A.toreg=function(){go("reg")};
+
+A.nav=function(v){S.cartOpen=false;S.sheet=null;if(v==="me"||v==="rewards"){rpc("my_points_log",{p_token:S.tok}).then(function(d){S.log=d||[];if(S.view===v)render()}).catch(function(){})}if(v==="rewards"){loadRewards().then(function(){if(S.view==="rewards")render()});loadVouchers().then(function(){if(S.view==="rewards")render()})}if(v==="orders"||v==="me"||v==="rewards")refreshMine();go(v)};
 A.pickc=function(v){pickCafe(v)};
 A.open=function(v){S.sheet={id:v,q:1,add:[]};ov()};
 A.tadd=function(v){var s=S.sheet,i=s.add.indexOf(+v);if(i>=0)s.add.splice(i,1);else s.add.push(+v);ov()};
 A.sadd=function(){var it=S.menu.filter(function(x){return x.id===S.sheet.id})[0],ads=it.addons||[];addLine(it,S.sheet.q,val("snote"),S.sheet.add.map(function(i){return ads[i].n}));toast("تمت الإضافة للطلب ✓");S.sheet=null;upd();ov()};
 A.pay=function(v){S.pay=v;S.err="";ov()};
-A.redeem=async function(v){try{var d=await rpc("redeem_reward",{p_reward:v});toast("تم الاستبدال ✓ كود القسيمة: "+d.code);await loadProfile();await loadVouchers();var r=await sb.from("points_log").select("*").order("created_at",{ascending:false}).limit(15);S.log=r.data||[];render()}catch(e){fail(e)}};
+A.redeem=async function(v){try{var d=await rpc("redeem_reward",{p_token:S.tok,p_reward:v});toast("تم الاستبدال ✓ كود القسيمة: "+d.code);await loadProfile();await loadVouchers();S.log=(await rpc("my_points_log",{p_token:S.tok}))||[];render()}catch(e){fail(e)}};
 A.mnew=function(){S.ms={category:"",name:"",price:"",description:"",addtxt:"",tags:[],available:true,image_url:""};S.err="";ov()};
 A.medit=function(v){var i=S.sMenu.filter(function(x){return x.id===v})[0];S.ms={id:i.id,category:i.category,name:i.name,price:i.price,description:i.description||"",addtxt:(i.addons||[]).map(function(a){return a.n+":"+a.p}).join("\n"),tags:i.tags||[],available:i.available,image_url:i.image_url||""};S.err="";ov()};
 A.msave=async function(){syncMs();var m=S.ms,price=parseFloat(m.price),ad=[],bad=false;S.err="";
@@ -484,13 +462,12 @@ document.addEventListener("input",function(e){var f=e.target.getAttribute("data-
 document.addEventListener("change",function(e){if(e.target.getAttribute("data-f")==="cafe")pickCafe(e.target.value)});
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&(S.sheet||S.cartOpen||S.ms))A.close();
-  if(e.key==="Enter"&&e.target.tagName==="INPUT"){var b={em:"sendotp",otp:"verify",lp:"login",li:"login",pw:S.view==="aLogin"?"alogin":"slogin"}[e.target.id];if(b){e.preventDefault();A[b]()}}
+  if(e.key==="Enter"&&e.target.tagName==="INPUT"){var b={lp:"login",li:"login",rw:"register",rs:"register",pw:S.view==="aLogin"?"alogin":"slogin"}[e.target.id];if(b){e.preventDefault();A[b]()}}
   if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".pay,.card")){e.preventDefault();e.target.click()}});
 
 /* ---------- تشغيل ---------- */
 async function boot(){
-  try{var r=await sb.auth.getSession();S.user=r.data.session?r.data.session.user:null;if(S.user)await loadProfile()}catch(e){}
-  sb.auth.onAuthStateChange(function(ev,ses){S.user=ses?ses.user:null});
+  try{S.tok=localStorage.getItem("qq_tok")||"";if(S.tok)await loadProfile()}catch(e){}
   render();
   var s=sess("qq_st");if(s){try{var j=JSON.parse(s);await loadCafes();var role=await rpc("cafe_login",{p_cafe:j.id,p_pass:j.pass});await openStaff({cafe:S.cafes.filter(function(c){return c.id===j.id})[0],pass:j.pass,role:role})}catch(e){sess("qq_st",null)}}
   else if(S.user&&S.prof){subMine();refreshMine()}}
