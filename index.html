@@ -464,7 +464,23 @@ document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&(S.sheet||S.cartOpen||S.ms))A.close();
   if(e.key==="Enter"&&e.target.tagName==="INPUT"){var b={lp:"login",li:"login",rw:"register",rs:"register",pw:S.view==="aLogin"?"alogin":"slogin"}[e.target.id];if(b){e.preventDefault();A[b]()}}
   if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".pay,.card")){e.preventDefault();e.target.click()}});
+async function fetchMenuItems(cafeId) {
+  const query = supabase
+    .from('menu_items')
+    .select('*')
+    .order('name', { ascending: true });
 
+  if (cafeId) {
+    query.eq('cafe_id', cafeId);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    console.error('Supabase menu_items error:', error);
+    return [];
+  }
+  return data || [];
+}
 /* ---------- تشغيل ---------- */
 async function boot(){
   try{S.tok=localStorage.getItem("qq_tok")||"";if(S.tok)await loadProfile()}catch(e){}
